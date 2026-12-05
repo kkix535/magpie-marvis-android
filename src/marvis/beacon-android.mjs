@@ -21,7 +21,7 @@ let diagParts = []
 
 function diag(s) {
   diagParts.push(String(s))
-  if (diagParts.length > 20) diagParts.shift()
+  if (diagParts.length > 30) diagParts.shift()
 }
 
 export function androidAvailable() {
@@ -30,18 +30,14 @@ export function androidAvailable() {
 }
 
 function load() {
-  if (lib) { diag("lib cached"); return lib }
-  if (!process.versions?.bun) {
-    diag("NO_BUN:ffi")
-    return null
-  }
+  if (lib) { return lib }
+  if (!process.versions?.bun) { diag("NO_BUN:ffi"); return null }
   try {
     const soPath = join(NATIVE_DIR, "libqimei.so")
     diag(`soPath=${soPath}`)
     materializeQimeiSo(soPath)
     diag(`so exists=${existsSync(soPath)} size=${existsSync(soPath) ? statSync(soPath).size : -1}`)
     const { dlopen, FFIType } = require("bun:ffi")
-    diag("ffi imported")
     lib = dlopen(soPath, {
       UKInstanceGetDefault: { args: [], returns: FFIType.ptr },
       UKInstanceInit: { args: [FFIType.ptr, FFIType.cstring, FFIType.cstring], returns: FFIType.int },
@@ -63,7 +59,7 @@ export async function androidInit(appKey, appVer) {
   const l = load()
   if (!l) { diag("init:no lib"); return false }
   const key = `${appKey}@${appVer}`
-  if (initOk && initKey === key) { diag("init cached"); return true }
+  if (initOk && initKey === key) { return true }
   try {
     inst = l.symbols.UKInstanceGetDefault()
     diag(`inst=${inst ? "ok" : "null"}`)
@@ -84,44 +80,59 @@ export async function androidInit(appKey, appVer) {
   }
 }
 
+// base64 解码后的魔数（前6字节 hex），用来判断票格式
+function magicOf(s) {
+  try {
+    const raw = Buffer.from(s + "=".repeat((4 - (s.length % 4)) % 4), "base64")
+    return `${raw.length}B:${raw.subarray(0, 6).toString("hex")}`
+  } catch { return "?" }
+}
+
 export function androidUskey(busInfo) {
   if (!lib || !initOk) { diag("uskey:not ready"); return "" }
   let CString
-  try {
-    CString = require("bun:ffi").CString
-    diag(`CString=${typeof CString}`)
-  } catch (e) {
-    diag(`CStringErr ${e?.message ?? e}`)
-  }
+  try { CString = require("bun:ffi").CString } catch (e) { diag(`CStringErr ${e?.message ?? e}`) }
+
   const bus = Buffer.from(`${busInfo}\0`)
   const biz = Buffer.from("marvis\0")
   const client = Buffer.from("marvis_client\0")
   const one = Buffer.from("1\0")
+  const two = Buffer.from("2\0")
   const empty = Buffer.from("\0")
 
+  // Marvis-proxy 实测的正确顺序：get(ctx, "marvis", bus_info, "") → 248字节/332字符
+  // 手机端正确票 magic=0820d50c2111；把这些组合全部试完，挑正确的那个
   const combos = [
-    [bus, empty, empty],
-    [biz, bus, empty],
-    [client, bus, one],
-    [bus, null, null],
+    [biz, bus, empty],           // 1) (marvis, bus_info, "")  ← 项目实测
+    [client, bus, empty],        // 2) (marvis_client, bus_info, "")
+    [bus, empty, empty],         // 3) (bus_info, "", "")      ← 之前的错误组合
+    [biz, bus, one],             // 4) (marvis, bus_info, "1")
+    [biz, bus, two],             // 5) (marvis, bus_info, "2")
+    [client, bus, one],          // 6) (marvis_client, bus_info, "1")
   ]
+
+  let best = ""
+  let bestMagic = ""
   let ci = 0
   for (const args of combos) {
     ci++
     try {
       const p = lib.symbols.UKInstanceGetUSkey(inst, ...args)
-      diag(`combo${ci} p=${p ? "ok" : "null"}`)
-      if (!p) continue
+      if (!p) { diag(`c${ci} p=null`); continue }
       const s = CString ? new CString(p).toString() : ""
-      diag(`combo${ci} len=${s.length}`)
+      const mg = s ? magicOf(s) : "empty"
+      diag(`c${ci} len=${s.length} ${mg}`)
       lib.symbols.UKInstanceFreeUskey(p)
-      if (s) return s
+      if (!s) continue
+      // 优先 248 字节（magic 0820d50c2111）；否则记住第一个非空的兜底
+      if (mg.startsWith("248B")) return s
+      if (!best) { best = s; bestMagic = mg }
     } catch (e) {
-      diag(`combo${ci}Err ${e?.name ?? "Error"}:${e?.message ?? e}`)
+      diag(`c${ci}Err ${e?.name ?? "Error"}:${e?.message ?? e}`)
     }
   }
-  diag("uskey empty")
-  return ""
+  diag(`best=${best.length}B ${bestMagic}`)
+  return best
 }
 
 export function androidErrorText() {
