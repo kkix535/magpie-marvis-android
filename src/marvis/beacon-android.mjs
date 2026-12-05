@@ -31,12 +31,10 @@ function log(msg) {
 }
 
 export function androidAvailable() {
-  try {
-    // Bun 的 Android 构建可能把 platform 报成 linux，用系统文件兜底
-    return !!process.versions?.bun && (process.platform === "android" || existsSync("/system/build.prop"))
-  } catch {
-    return false
-  }
+  // magpie 用嵌入式 libbun.so，process.platform 可能是 linux、/system/build.prop 也可能读不到，
+  // 平台判定不可靠。本模块只在 fingerprint.mjs 的 Android 分支被调用，直接信任调用点。
+  error = `probe platform=${process.platform} bun=${!!process.versions?.bun}`
+  return true
 }
 
 function load() {
