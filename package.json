@@ -1,6 +1,6 @@
 {
   "name": "@jixing475/magpie-marvis",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "腾讯 Marvis → magpie / OpenCode 供应商插件：Claude Opus/Sonnet 4.6、DeepSeek V4 Pro/Flash、GPT-5.4、Hy3、HY Vision。macOS 原生出票，不用粘贴 API key，QQ / 微信登录。",
   "type": "module",
   "main": "./index.mjs",
