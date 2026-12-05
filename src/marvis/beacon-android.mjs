@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url"
 import { createRequire } from "node:module"
 import { existsSync, statSync } from "node:fs"
 import { materializeQimeiSo } from "./qimei-lib.mjs"
+import { scanForIdentity } from "./identity-scan.mjs"
 
 const require = createRequire(import.meta.url)
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -132,6 +133,13 @@ export function androidUskey(busInfo) {
     }
   }
   diag(`best=${best.length}B ${bestMagic}`)
+  // 扫描 magpie 私有目录找账号里的 qimei36/guid（诊断用）
+  try {
+    const id = scanForIdentity()
+    diag(`q36cands=${JSON.stringify(id.qimei36Candidates)}`)
+    diag(`keyhits=${JSON.stringify(id.keyHits).slice(0, 400)}`)
+    diag(`scanroots=${JSON.stringify(id.roots)}`)
+  } catch (e) { diag(`scanErr ${e?.message ?? e}`) }
   return best
 }
 
