@@ -1,0 +1,26 @@
+node_modules/
+*.tgz
+*.log
+.DS_Store
+_*.mjs
+magpie-plugin-contract-full.txt
+
+# 会话棋谱（本地参考，体积大，不进包也不进仓库）
+kifu/
+
+# 临时实测脚本（含真实凭据的探针，绝不进仓库）
+tmp/
+
+# 官方客户端 DLL / 本机设备指纹。只提交桥的 C 源码。
+native/*.dll
+native/*.node
+native/*.exe
+native/*.lib
+native/*.exp
+native/*.obj
+native/qimei36.txt
+native/qimei.txt
+native/wx-appid
+# macOS：客户端自带的 framework，由 beacon-mac.mjs 在运行时复制进来，不进仓库
+native/*.framework
+native/*.dylib
