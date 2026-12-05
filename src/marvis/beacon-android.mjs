@@ -136,8 +136,8 @@ export function androidUskey(busInfo) {
   // 扫描 magpie 私有目录找账号里的 qimei36/guid（诊断用）
   try {
     const id = scanForIdentity()
-    diag(`q36cands=${JSON.stringify(id.qimei36Candidates)}`)
-    diag(`keyhits=${JSON.stringify(id.keyHits).slice(0, 400)}`)
+    diag(`q36all=${JSON.stringify(id.q36)}`)
+    for (const l of id.lines.slice(0, 40)) diag(`ID ${l}`)
     diag(`scanroots=${JSON.stringify(id.roots)}`)
   } catch (e) { diag(`scanErr ${e?.message ?? e}`) }
   return best
